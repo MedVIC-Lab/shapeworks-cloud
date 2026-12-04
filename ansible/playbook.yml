@@ -10,6 +10,17 @@
     # The content of the private key secret was obtained from the AWS Console (Create key pair).
     # Important: the key pair must be enabled on all workers in the AWS Console.
     ansible_ssh_private_key_file: ~/.ssh/shapeworks-ec2-b
+  pre_tasks:
+    - name: Install application build prerequisites before Celery role
+      apt:
+        name:
+          - gcc
+          - libc6-dev
+          - python3-dev
+        state: present
+        update_cache: yes
+      become: true
+      become_user: root
   roles:
     - role: girder.celery
       vars:
@@ -42,6 +53,7 @@
           - libglib2.0-0
           - libpq-dev
           - libqt5core5a
+          - libxrender1
           - libxt6
           - unzip
         state: present
@@ -73,6 +85,7 @@
       become_user: root
     - name: Create ShapeWorks Conda Env
       ansible.builtin.shell: |
+        set -e
         cd /opt/shapeworks && /opt/conda/bin/conda run /bin/bash -c "source install_shapeworks.sh"
         echo "/opt/conda/bin/conda activate shapeworks" >> ~/.bashrc
       args:

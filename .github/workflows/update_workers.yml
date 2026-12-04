@@ -33,7 +33,7 @@ jobs:
       - name: Install dependency for playbook
         run: ansible-galaxy collection install --force ansible.posix
       - name: Install Ansible role
-        run: ansible-galaxy install --force --roles-path=./ansible/roles girder.celery
+        run: ansible-galaxy install --force --roles-path=./ansible/roles --role-file=./ansible/requirements.yml
       - name: Write SSH key file # The content of the SSH private key was generated in the AWS Console and saved to GH Secrets
         run: |
           mkdir -p $HOME/.ssh
