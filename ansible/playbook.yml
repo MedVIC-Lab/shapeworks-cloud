@@ -11,6 +11,12 @@
     # Important: the key pair must be enabled on all workers in the AWS Console.
     ansible_ssh_private_key_file: ~/.ssh/shapeworks-ec2-b
   pre_tasks:
+    - name: Refuse obsolete destructive deployment
+      ansible.builtin.fail:
+        msg: >-
+          Legacy deployment is suspended: it replaces the live engine and
+          copies libraries globally. See ansible/STAGING.md for the tested
+          staged setup and reversible existing-worker cutover procedures.
     - name: Install application build prerequisites before Celery role
       apt:
         name:

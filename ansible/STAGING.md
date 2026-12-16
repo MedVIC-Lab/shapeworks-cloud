@@ -7,8 +7,9 @@ preserved. A live browser test passed Groom, Optimize and Analyze and reopened
 saved results. This does not certify a clean-machine deployment or the complete
 live DeepSSM workflow. The legacy `playbook.yml` still replaces the live engine
 and copies libraries globally: do not invoke it on the upgraded hosts. Its
-automatic master-push workflow has NOT been disabled; merging requires resolving
-that deployment hazard and separately reviewing Heroku/frontend triggers.
+automatic worker workflow is temporarily disabled with Luke's approval, and
+the legacy playbook now refuses to run. Re-enable only after the replacement
+deployment is validated. Heroku/frontend merge triggers still need separate review.
 
 `configure-existing-worker.yml` targets the two existing hosts only. It requires
 a validated engine, a stopped service and protected original service backup.

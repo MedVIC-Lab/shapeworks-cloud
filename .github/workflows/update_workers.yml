@@ -6,6 +6,9 @@ on:
       - master
 jobs:
   ansible:
+    # Temporarily suspended with Luke's approval: the legacy installer replaces
+    # the live engine. Restore after the replacement deployment is validated.
+    if: ${{ false }}
     runs-on: ubuntu-latest
     env:
       AWS_DEFAULT_REGION: us-east-1
