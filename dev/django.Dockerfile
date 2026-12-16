@@ -20,8 +20,6 @@ ENV LDFLAGS=-L/opt/conda/lib
 RUN curl https://repo.anaconda.com/miniconda/Miniconda3-latest-Linux-x86_64.sh -o /tmp/Miniconda3-latest-Linux-x86_64.sh \
     && bash /tmp/Miniconda3-latest-Linux-x86_64.sh -b -p /opt/conda \
     && ln -s /opt/conda/etc/profile.d/conda.sh /etc/profile.d/conda.sh \
-    && conda update -n base -c defaults conda \
-    && conda install pip \
     && echo ". /opt/conda/etc/profile.d/conda.sh" >> ~/.bashrc
 
 # Only copy the setup.py, it will still force all install_requires to be installed,
@@ -39,14 +37,18 @@ RUN mkdir /opt/shapeworks && \
 
 COPY ./setup.py /opt/django-project/setup.py
 COPY ./swcc/setup.py /opt/django-project/swcc/setup.py
+COPY ./dev/worker-runtime-constraints.txt /opt/worker-runtime-constraints.txt
+COPY ./dev/repair-itk-wheel-metadata.py /opt/repair-itk-wheel-metadata.py
+ENV PIP_CONSTRAINT=/opt/worker-runtime-constraints.txt
 
 # Run install_shapeworks.sh
 SHELL ["conda", "run", "/bin/bash", "-c"]
-RUN cd /opt/shapeworks ; ls ; source install_shapeworks.sh ; conda clean -t -y
+RUN cd /opt/shapeworks && source install_shapeworks.sh && conda clean -t -y
 SHELL ["conda", "run", "-n", "shapeworks", "bin/bash", "-c"]
 RUN echo "conda activate shapeworks" >> ~/.bashrc
 
-RUN pip install -U pip && \
+RUN python /opt/repair-itk-wheel-metadata.py && \
+    pip install pip==24.3.1 click==8.2.1 && \
     pip install --editable /opt/django-project[dev] && \
     pip install --editable /opt/django-project/swcc
 
@@ -54,6 +56,13 @@ ENV PATH $PATH:/opt/shapeworks/bin
 ENV LD_LIBRARY_PATH $LD_LIBRARY_PATH:/opt/shapeworks/lib
 
 RUN pip install awscli
+
+# The upstream installer can report validation warnings without failing. Reject
+# an unusable Python environment before publishing a worker image.
+# swcc source is normally mounted at runtime; expose it read-only for this check.
+RUN --mount=type=bind,source=swcc,target=/validation-swcc \
+    PYTHONPATH=/validation-swcc python -c "import shapeworks, DeepSSMUtils, torch, vtk, itk" && \
+    python -m pip check
 
 # Use a directory name which will never be an import name, as isort considers this as first-party.
 WORKDIR /opt/django-project
