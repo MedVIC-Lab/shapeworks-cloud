@@ -41,12 +41,8 @@ class Command(BaseCommand):
             with open('/client/dev/yarn.env', 'w') as f:
                 f.write(f'VUE_APP_OAUTH_CLIENT_ID={application.client_id}')
 
-            self.stdout.write(
-                self.style.SUCCESS(
-                    f'Restart docker containers to complete change. \
-                        Client will be available at {uri}.'
-                )
-            )
+            self.stdout.write(self.style.SUCCESS(f'Restart docker containers to complete change. \
+                        Client will be available at {uri}.'))
         except User.DoesNotExist:
             raise CommandError(
                 'A user must exist before creating a client. Use createsuperuser command.'
