@@ -10,7 +10,7 @@ jobs:
       DJANGO_SUPERUSER_PASSWORD: django-password
       DJANGO_SUPERUSER_USERNAME: admin
       DJANGO_SUPERUSER_EMAIL: admin@noemail.com
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-22.04
     steps:
       - uses: actions/checkout@v4
       - name: Set up Python
@@ -47,7 +47,7 @@ jobs:
       DJANGO_SUPERUSER_PASSWORD: django-password
       DJANGO_SUPERUSER_USERNAME: admin
       DJANGO_SUPERUSER_EMAIL: admin@noemail.com
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-22.04
     steps:
       - uses: actions/checkout@v4
       - name: Set up Python
