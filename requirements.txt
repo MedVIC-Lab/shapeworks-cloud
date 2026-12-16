@@ -1,0 +1,4 @@
+# Use the compatibility versions validated with ShapeWorks Cloud 6.7.0.
+-c dev/worker-runtime-constraints.txt
+./swcc
+.
