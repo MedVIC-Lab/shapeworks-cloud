@@ -1,0 +1,76 @@
+---
+# Existing-host cutover only. Requires previously installed and validated 6.7.0.
+# No service start, package installation, database migration or global library copy.
+- name: Configure the two existing workers for reversible 6.7.0 cutover
+  hosts: all
+  gather_facts: false
+  become: true
+  vars:
+    # Existing tooling interpreters; do not change the CPU application's Python.
+    ansible_python_interpreter: "{{ '/mnt/shapeworks-rehearsal/miniconda/envs/rehearsal-6.7.0/bin/python' if worker_kind == 'gpu' else '/opt/conda/bin/python' }}"
+  tasks:
+    - name: Require explicit worker type
+      ansible.builtin.assert:
+        that: worker_kind in ['cpu', 'gpu']
+    - name: Require production Celery stopped before changing configuration
+      ansible.builtin.command: systemctl show celery.service --property MainPID --value
+      register: worker_pid
+      changed_when: false
+      failed_when: worker_pid.rc != 0 or worker_pid.stdout | trim != '0'
+    - name: Verify already selected engine
+      ansible.builtin.command: /opt/shapeworks/bin/shapeworks --version
+      register: engine_version
+      changed_when: false
+      failed_when: engine_version.rc != 0 or engine_version.stdout | trim != 'ShapeWorks Version 6.7.0'
+    - name: Require original configuration backup
+      ansible.builtin.stat:
+        path: /var/lib/shapeworks-rollback/deploy-20261216/celery.service
+      register: original_backup
+    - name: Refuse configuration without rollback copy
+      ansible.builtin.assert:
+        that: original_backup.stat.isreg | default(false)
+    - name: Persist the existing GPU runtime disk mount
+      ansible.builtin.lineinfile:
+        path: /etc/fstab
+        regexp: '^UUID=45e1c6b7-079c-4373-b411-c8747a374cff\s'
+        line: 'UUID=45e1c6b7-079c-4373-b411-c8747a374cff /mnt/shapeworks-rehearsal ext4 defaults,nofail,x-systemd.device-timeout=30s 0 2'
+        backup: true
+      when: worker_kind == 'gpu'
+    - name: Create private worker cache
+      ansible.builtin.file:
+        path: /var/cache/shapeworks-worker
+        state: directory
+        owner: '996'
+        group: '996'
+        mode: '0700'
+      when: worker_kind == 'gpu'
+    - name: Create launcher directory
+      ansible.builtin.file:
+        path: /usr/local/libexec
+        state: directory
+        mode: '0755'
+      when: worker_kind == 'gpu'
+    - name: Install explicit runtime launcher
+      ansible.builtin.copy:
+        src: ../dev/worker-runtime-exec.sh
+        dest: /usr/local/libexec/shapeworks-worker-runtime-exec.sh
+        mode: '0755'
+      when: worker_kind == 'gpu'
+    - name: Create service override directory
+      ansible.builtin.file:
+        path: /etc/systemd/system/celery.service.d
+        state: directory
+        mode: '0755'
+    - name: Install deployment-owned service override
+      ansible.builtin.template:
+        src: templates/worker-6.7.0.conf.j2
+        dest: /etc/systemd/system/celery.service.d/67-shapeworks.conf
+        mode: '0644'
+    - name: Override stale bucket after the original environment file
+      ansible.builtin.copy:
+        content: "DJANGO_STORAGE_BUCKET_NAME=shapeworks-cloud-storage-sci\n"
+        dest: /etc/shapeworks-worker-6.7.0.env
+        mode: '0600'
+    - name: Reload unit definitions without starting workers
+      ansible.builtin.systemd_service:
+        daemon_reload: true

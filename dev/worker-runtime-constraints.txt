@@ -1,0 +1,15 @@
+# Django compatibility versions already resolved in the local backend probe.
+django==5.2.20; python_version >= "3.12"
+django-admin-display==1.3.0
+django-allauth==0.63.6
+django-composed-configuration==0.24.0
+django-cors-headers==4.5.0
+django-debug-toolbar==4.3.0
+django-extensions==3.2.3
+django-filter==23.5
+django-oauth-toolkit==2.4.0
+djangorestframework==3.15.1
+pip==24.3.1
+click==8.2.1
+# composed_configuration 0.24 passes options removed by Sentry SDK 3.
+sentry-sdk==2.78.0

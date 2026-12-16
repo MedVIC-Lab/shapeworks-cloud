@@ -1,0 +1,17 @@
+[Unit]
+Description=Isolated ShapeWorks 6.7.0 rehearsal (not production Celery)
+After=network.target
+
+[Service]
+Type=simple
+User={{ stage_user }}
+Group={{ stage_group }}
+WorkingDirectory={{ stage_root }}/work
+EnvironmentFile={{ stage_root }}/worker.env
+ExecStart=/bin/bash {{ stage_root }}/worker-runtime-exec.sh --app shapeworks_cloud.celery worker --queues {{ stage_queue }} --pool {{ stage_pool }} --concurrency 1 --hostname rehearsal@%%h --loglevel INFO --without-heartbeat{{ (' --include ' + stage_probe_module) if stage_probe_module | default('') else '' }}
+KillMode=mixed
+TimeoutStopSec=90
+Restart=no
+RuntimeMaxSec=600
+NoNewPrivileges=true
+# Intentionally no Install section: not enabled at boot.

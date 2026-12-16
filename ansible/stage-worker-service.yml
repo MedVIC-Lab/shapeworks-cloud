@@ -1,0 +1,102 @@
+---
+# Prepare an isolated rehearsal service ONLY. Never modifies/enables celery.service.
+# Requires an already installed candidate runtime; this does not provision it.
+- name: Stage a separately named worker service without starting it
+  hosts: all
+  gather_facts: false
+  vars:
+    stage_root: /opt/shapeworks-rehearsal
+    stage_user: nobody
+    stage_group: nogroup
+    stage_pool: prefork
+    stage_queue: validation-shapeworks
+    stage_probe_module: ''
+  tasks:
+    - name: Validate staging inputs before writing files
+      ansible.builtin.assert:
+        that:
+          - stage_root == '/opt/shapeworks-rehearsal'
+          - stage_pool in ['prefork', 'threads']
+          - stage_queue is match('^validation-[a-z0-9-]+$')
+          - stage_user is match('^[a-z_][a-z0-9_-]*$')
+          - stage_group is match('^[a-z_][a-z0-9_-]*$')
+          - stage_user != 'root'
+          - stage_probe_module in ['', 'aws_rehearsal_probe']
+          - runtime_prefix is match('^/[a-zA-Z0-9_./-]+$')
+          - engine_root is match('^/[a-zA-Z0-9_./-]+$')
+          - project_root is match('^/[a-zA-Z0-9_./-]+$')
+    - name: Require local test endpoints and supported candidate runtime
+      ansible.builtin.command:
+        argv:
+          - '{{ runtime_prefix }}/bin/python'
+          - '-c'
+          - |
+            import json, sys
+            from urllib.parse import urlparse
+            import django, celery, shapeworks, DeepSSMUtils
+            env = json.loads(sys.argv[1])
+            assert sys.version_info[:2] == (3, 12)
+            assert django.VERSION[:2] == (5, 2)
+            assert env['DJANGO_CONFIGURATION'] == 'DevelopmentConfiguration'
+            assert env['DJANGO_STORAGE_BUCKET_NAME'] == 'local-test'
+            for key, allowed in [
+                ('DJANGO_DATABASE_URL', {'127.0.0.1', 'localhost', 'postgres'}),
+                ('DJANGO_CELERY_BROKER_URL', {'127.0.0.1', 'localhost', 'rabbitmq'}),
+                ('DJANGO_API_URL', {'127.0.0.1', 'localhost', 'django.localhost'}),
+                ('DJANGO_HOMEPAGE_REDIRECT_URL', {'127.0.0.1', 'localhost'}),
+                ('DJANGO_MINIO_STORAGE_MEDIA_URL', {'127.0.0.1', 'localhost', 'minio.localhost'}),
+            ]:
+                assert urlparse(env[key]).hostname in allowed
+            assert set(env) <= {
+                'DJANGO_CONFIGURATION', 'DJANGO_STORAGE_BUCKET_NAME',
+                'DJANGO_DATABASE_URL', 'DJANGO_CELERY_BROKER_URL',
+                'DJANGO_SECRET_KEY', 'DJANGO_API_URL', 'DJANGO_HOMEPAGE_REDIRECT_URL',
+                'DJANGO_ALLOWED_HOSTS', 'DJANGO_MINIO_STORAGE_ENDPOINT',
+                'DJANGO_MINIO_STORAGE_ACCESS_KEY', 'DJANGO_MINIO_STORAGE_SECRET_KEY',
+                'DJANGO_MINIO_STORAGE_MEDIA_URL',
+            }
+            assert env['DJANGO_MINIO_STORAGE_ENDPOINT'].split(':')[0] in {
+                '127.0.0.1', 'localhost', 'minio.localhost'}
+          - '{{ stage_environment | to_json }}'
+      changed_when: false
+      no_log: true
+    - name: Check dependency consistency
+      ansible.builtin.command: '{{ runtime_prefix }}/bin/python -m pip check'
+      changed_when: false
+    - name: Inspect staging destination without following symlinks
+      ansible.builtin.stat:
+        path: '{{ stage_root }}'
+        follow: false
+      register: staging_destination
+    - name: Reject redirected staging destinations
+      ansible.builtin.assert:
+        that:
+          - not (staging_destination.stat.islnk | default(false))
+    - name: Create staging directory
+      ansible.builtin.file:
+        path: '{{ stage_root }}'
+        state: directory
+        mode: '0755'
+    - name: Create writable rehearsal working directory
+      ansible.builtin.file:
+        path: '{{ stage_root }}/work'
+        state: directory
+        owner: '{{ stage_user }}'
+        group: '{{ stage_group }}'
+        mode: '0750'
+    - name: Copy tested runtime launcher
+      ansible.builtin.copy:
+        src: ../dev/worker-runtime-exec.sh
+        dest: '{{ stage_root }}/worker-runtime-exec.sh'
+        mode: '0755'
+    - name: Write isolated rehearsal environment
+      ansible.builtin.template:
+        src: templates/staged-worker.env.j2
+        dest: '{{ stage_root }}/worker.env'
+        mode: '0600'
+      no_log: true
+    - name: Render service for review without registering or starting it
+      ansible.builtin.template:
+        src: templates/staged-worker.service.j2
+        dest: '{{ stage_root }}/shapeworks-rehearsal.service'
+        mode: '0644'

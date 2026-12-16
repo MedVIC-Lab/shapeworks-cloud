@@ -1,0 +1,67 @@
+---
+# Prepares a reversible runtime switch; NEVER installs a drop-in or starts Celery.
+- name: Prepare and validate a candidate worker runtime switch
+  hosts: all
+  gather_facts: false
+  become: true
+  vars:
+    switch_directory: /opt/shapeworks-rehearsal/switch
+    runtime_launcher: /opt/shapeworks-rehearsal/worker-runtime-exec.sh
+  tasks:
+    - name: Validate explicit paths and previously inspected worker arguments
+      ansible.builtin.assert:
+        that:
+          - runtime_prefix is match('^/[a-zA-Z0-9_/-]+(?:\.[a-zA-Z0-9_/-]+)*$')
+          - engine_root is match('^/[a-zA-Z0-9_./-]+$')
+          - project_root is match('^/[a-zA-Z0-9_./-]+$')
+          - runtime_launcher == '/opt/shapeworks-rehearsal/worker-runtime-exec.sh'
+          - switch_directory == '/opt/shapeworks-rehearsal/switch'
+          - worker_arguments == '--app shapeworks_cloud.celery worker --loglevel INFO --without-heartbeat'
+    - name: Verify candidate runtime dependencies without connecting to production
+      ansible.builtin.command: '{{ runtime_prefix }}/bin/python -m pip check'
+      changed_when: false
+    - name: Verify candidate engine version
+      ansible.builtin.command: '{{ engine_root }}/bin/shapeworks --version'
+      register: candidate_version
+      changed_when: false
+      failed_when: candidate_version.rc != 0 or candidate_version.stdout | trim != 'ShapeWorks Version 6.7.0'
+    - name: Read original service without displaying its contents
+      ansible.builtin.slurp:
+        src: /etc/systemd/system/celery.service
+      register: original_service
+      no_log: true
+    - name: Require the inspected original command before preparing an override
+      ansible.builtin.assert:
+        that:
+          - >-
+            ('ExecStart=/opt/celery/bin/celery ' + worker_arguments) in
+            (original_service.content | b64decode | replace('\\', ' ') | regex_replace('\s+', ' '))
+      no_log: true
+    - name: Create protected switch preparation directory
+      ansible.builtin.file:
+        path: '{{ switch_directory }}'
+        state: directory
+        owner: root
+        group: root
+        mode: '0700'
+    - name: Preserve original unit content under its content hash
+      ansible.builtin.copy:
+        content: '{{ original_service.content | b64decode }}'
+        dest: '{{ switch_directory }}/original-{{ original_service.content | b64decode | hash("sha256") }}.service'
+        mode: '0600'
+        force: false
+      no_log: true
+    - name: Prepare override outside systemd configuration
+      ansible.builtin.template:
+        src: templates/worker-runtime-override.conf.j2
+        dest: '{{ switch_directory }}/candidate.conf'
+        mode: '0600'
+    - name: Prepare complete candidate unit for syntax validation only
+      ansible.builtin.copy:
+        content: '{{ (original_service.content | b64decode) + "\n" + lookup("template", "templates/worker-runtime-override.conf.j2") }}'
+        dest: '{{ switch_directory }}/candidate.service'
+        mode: '0600'
+      no_log: true
+    - name: Validate combined unit without registering or starting it
+      ansible.builtin.command: 'systemd-analyze verify {{ switch_directory }}/candidate.service'
+      changed_when: false

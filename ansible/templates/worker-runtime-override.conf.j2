@@ -1,0 +1,8 @@
+# Candidate only: prepare and validate before installing as a systemd drop-in.
+# Preserve the original service identity, environment file and worker arguments.
+[Service]
+Environment="SW_RUNTIME_PREFIX={{ runtime_prefix }}"
+Environment="SW_ENGINE_ROOT={{ engine_root }}"
+Environment="SW_PROJECT_ROOT={{ project_root }}"
+ExecStart=
+ExecStart=/bin/bash {{ runtime_launcher }} {{ worker_arguments }}

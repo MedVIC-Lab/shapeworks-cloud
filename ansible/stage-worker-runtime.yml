@@ -1,0 +1,25 @@
+---
+# Explicit rehearsal entry point. Never called by the production workflow.
+- name: Install candidate runtime on the dedicated rehearsal disk
+  hosts: all
+  gather_facts: false
+  remote_user: ubuntu
+  become: false
+  tasks:
+    - name: Require mounted dedicated test disk
+      ansible.builtin.command: mountpoint -q /mnt/shapeworks-rehearsal
+      changed_when: false
+    - name: Install staged runtime with a bounded execution time
+      ansible.builtin.command:
+        argv:
+          - /usr/bin/timeout
+          - '1500'
+          - /bin/bash
+          - /mnt/shapeworks-rehearsal/source/dev/install-staged-worker-runtime.sh
+      async: 1560
+      poll: 10
+      changed_when: true
+
+# Service preparation is separate: it requires explicitly supplied, guarded
+# local-only stage_environment values and does not register/start the service.
+- import_playbook: stage-worker-service.yml
