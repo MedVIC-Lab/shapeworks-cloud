@@ -22,10 +22,8 @@ RUN curl https://repo.anaconda.com/miniconda/Miniconda3-latest-Linux-x86_64.sh -
     && ln -s /opt/conda/etc/profile.d/conda.sh /etc/profile.d/conda.sh \
     && echo ". /opt/conda/etc/profile.d/conda.sh" >> ~/.bashrc
 
-# Only copy the setup.py, it will still force all install_requires to be installed,
-# but find_packages() will find nothing (which is fine). When Docker Compose mounts the real source
-# over top of this directory, the .egg-link in site-packages resolves to the mounted directory
-# and all package modules are importable.
+# The application source is mounted by Compose. The nested Python client must
+# exist during installation so modern editable installs discover its packages.
 
 RUN curl --fail --location --retry 3 \
     https://github.com/SCIInstitute/ShapeWorks/releases/download/v6.7.0/ShapeWorks-v6.7.0-linux.tar.gz \
@@ -37,6 +35,7 @@ RUN mkdir /opt/shapeworks && \
 
 COPY ./setup.py /opt/django-project/setup.py
 COPY ./swcc/setup.py /opt/django-project/swcc/setup.py
+COPY ./swcc/swcc /opt/django-project/swcc/swcc
 COPY ./dev/worker-runtime-constraints.txt /opt/worker-runtime-constraints.txt
 COPY ./dev/repair-itk-wheel-metadata.py /opt/repair-itk-wheel-metadata.py
 ENV PIP_CONSTRAINT=/opt/worker-runtime-constraints.txt
@@ -59,9 +58,7 @@ RUN pip install awscli
 
 # The upstream installer can report validation warnings without failing. Reject
 # an unusable Python environment before publishing a worker image.
-# swcc source is normally mounted at runtime; expose it read-only for this check.
-RUN --mount=type=bind,source=swcc,target=/validation-swcc \
-    PYTHONPATH=/validation-swcc python -c "import shapeworks, DeepSSMUtils, torch, vtk, itk" && \
+RUN python -c "import swcc.api, shapeworks, DeepSSMUtils, torch, vtk, itk" && \
     python -m pip check
 
 # Use a directory name which will never be an import name, as isort considers this as first-party.
