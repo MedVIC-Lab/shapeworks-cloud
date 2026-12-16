@@ -1,6 +1,7 @@
 name: test
 on:
   push:
+  pull_request:
   schedule:
     - cron: "0 0 * * *"
 jobs:
@@ -18,13 +19,13 @@ jobs:
           python-version: "3.8"
 
       - name: Build images
-        run: docker-compose -f "docker-compose.yml" build
+        run: docker compose build
       - name: Install Tox
         run: |
-          docker-compose run --rm django pip install --upgrade pip
-          docker-compose run --rm django pip install tox
+          docker compose run --rm django pip install --upgrade pip
+          docker compose run --rm django pip install tox
       - name: Start services
-        run: docker-compose -f "docker-compose.yml" up -d
+        run: docker compose up -d postgres rabbitmq minio
 
       - uses: ifaxity/wait-on-action@v1
         with:
@@ -32,7 +33,7 @@ jobs:
           verbose: true
 
       - name: Run tox
-        run: docker-compose run --rm django tox
+        run: docker compose run --rm django tox
         env:
           DJANGO_DATABASE_URL: postgres://postgres:postgres@localhost:5432/django
           DJANGO_MINIO_STORAGE_ENDPOINT: localhost:9000
@@ -59,13 +60,13 @@ jobs:
           pip install tox
 
       - name: Build images
-        run: docker-compose build
+        run: docker compose build
       - name: Run migrations
-        run: docker-compose run --rm django ./manage.py migrate
+        run: docker compose run --rm django ./manage.py migrate
       - name: Create super user
-        run: docker-compose run -e DJANGO_SUPERUSER_PASSWORD=$DJANGO_SUPERUSER_PASSWORD --rm django ./manage.py createsuperuser --noinput --email=$DJANGO_SUPERUSER_EMAIL
+        run: docker compose run -e DJANGO_SUPERUSER_PASSWORD=$DJANGO_SUPERUSER_PASSWORD --rm django ./manage.py createsuperuser --noinput --email=$DJANGO_SUPERUSER_EMAIL
       - name: Start server
-        run: docker-compose up -d
+        run: docker compose up -d django
 
       - uses: ifaxity/wait-on-action@v1
         with:
@@ -76,5 +77,5 @@ jobs:
         working-directory: ./swcc
 
       - name: Stop server
-        run: docker-compose down --volumes
+        run: docker compose down --volumes
         if: ${{ always() }}
