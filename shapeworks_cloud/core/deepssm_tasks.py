@@ -437,10 +437,11 @@ def deepssm_run(user_id, project_id, progress_id, form_data):
             'training_plot.png',
             open(result_data['training']['training_plot'], 'rb'),
         )
-        deepssm_result.training_visualization_ft.save(
-            'training_plot_ft.png',
-            open(result_data['training']['training_plot_ft'], 'rb'),
-        )
+        if form_data['train_fine_tuning']:
+            deepssm_result.training_visualization_ft.save(
+                'training_plot_ft.png',
+                open(result_data['training']['training_plot_ft'], 'rb'),
+            )
         deepssm_result.training_data_table.save(
             'train_log.csv',
             open(result_data['training']['train_log'], 'rb'),
