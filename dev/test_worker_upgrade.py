@@ -15,6 +15,14 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 class WorkerUpgradeTests(unittest.TestCase):
+    def test_deepssm_prediction_progress_calls_exist(self):
+        tree = ast.parse((ROOT / 'shapeworks_cloud/core/deepssm_tasks.py').read_text())
+        method = next(n for n in tree.body if isinstance(n, ast.FunctionDef) and n.name == 'run_testing')
+        calls = [n.attr for n in ast.walk(method) if isinstance(n, ast.Attribute)
+                 and isinstance(n.value, ast.Name) and n.value.id == 'progress']
+        self.assertTrue(calls)
+        self.assertLessEqual(set(calls), {'update_message', 'update_percentage'})
+
     def test_subjects_use_supported_dataset_filter(self):
         tree = ast.parse((ROOT / 'swcc/swcc/models/project.py').read_text())
         project = next(n for n in tree.body if isinstance(n, ast.ClassDef) and n.name == 'Project')
