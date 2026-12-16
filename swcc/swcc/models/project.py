@@ -323,7 +323,7 @@ class Project(ApiModel):
 
     @property
     def subjects(self) -> Iterator[Subject]:
-        return Subject.list(project=self)
+        return Subject.list(dataset=self.dataset)
 
     @property
     def groomed_segmentations(self) -> Iterator[GroomedSegmentation]:

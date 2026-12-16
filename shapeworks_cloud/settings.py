@@ -11,6 +11,7 @@ from composed_configuration import (
     TestingBaseConfiguration,
 )
 from configurations import values
+from django import VERSION as DJANGO_VERSION
 
 
 class ShapeworksCloudMixin(ConfigMixin):
@@ -32,6 +33,13 @@ class ShapeworksCloudMixin(ConfigMixin):
 
     @staticmethod
     def before_binding(configuration: ComposedConfiguration) -> None:
+        # Django 5 no longer reads the legacy storage settings supplied by
+        # composed_configuration. Keep the same backends on the newer runtime.
+        if DJANGO_VERSION >= (5, 0):
+            configuration.STORAGES = {
+                'default': {'BACKEND': configuration.DEFAULT_FILE_STORAGE},
+                'staticfiles': {'BACKEND': configuration.STATICFILES_STORAGE},
+            }
         # Install local apps first, to ensure any overridden resources are found first
         configuration.INSTALLED_APPS = [
             'shapeworks_cloud.core.apps.CoreConfig',

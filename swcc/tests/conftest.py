@@ -1,4 +1,5 @@
 import os
+from urllib.parse import urlparse
 
 import pytest
 
@@ -17,6 +18,10 @@ def file_context():
 @pytest.fixture
 def session():
     base_url = os.getenv('DJANGO_BASE_URL', 'http://localhost:8000/api/v1')
+    # This fixture deletes data. Never allow it to target production or an
+    # arbitrary remote server, even if credentials were supplied accidentally.
+    if urlparse(base_url).hostname not in {'localhost', '127.0.0.1', '::1', 'django'}:
+        pytest.fail('Destructive client tests require a disposable local server.')
     username = os.getenv('DJANGO_SUPERUSER_EMAIL', 'admin@noemail.com')
     password = os.getenv('DJANGO_SUPERUSER_PASSWORD', 'django-password')
     with swcc_session(base_url=base_url) as session:

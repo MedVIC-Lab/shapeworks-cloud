@@ -1,6 +1,10 @@
 name: test
+env:
+  COMPOSE_FILE: docker-compose.yml:docker-compose.override.yml:dev/ci-compose.yml
+  DJANGO_BASE_URL: http://localhost:8000/api/v1/
 on:
   push:
+  pull_request:
   schedule:
     - cron: "0 0 * * *"
 jobs:
@@ -9,7 +13,7 @@ jobs:
       DJANGO_SUPERUSER_PASSWORD: django-password
       DJANGO_SUPERUSER_USERNAME: admin
       DJANGO_SUPERUSER_EMAIL: admin@noemail.com
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-22.04
     steps:
       - uses: actions/checkout@v4
       - name: Set up Python
@@ -18,13 +22,9 @@ jobs:
           python-version: "3.8"
 
       - name: Build images
-        run: docker-compose -f "docker-compose.yml" build
-      - name: Install Tox
-        run: |
-          docker-compose run --rm django pip install --upgrade pip
-          docker-compose run --rm django pip install tox
+        run: docker compose build
       - name: Start services
-        run: docker-compose -f "docker-compose.yml" up -d
+        run: docker compose up -d postgres rabbitmq minio
 
       - uses: ifaxity/wait-on-action@v1
         with:
@@ -32,7 +32,7 @@ jobs:
           verbose: true
 
       - name: Run tox
-        run: docker-compose run --rm django tox
+        run: docker compose run --rm django /bin/bash -c 'pip install tox && tox'
         env:
           DJANGO_DATABASE_URL: postgres://postgres:postgres@localhost:5432/django
           DJANGO_MINIO_STORAGE_ENDPOINT: localhost:9000
@@ -46,7 +46,7 @@ jobs:
       DJANGO_SUPERUSER_PASSWORD: django-password
       DJANGO_SUPERUSER_USERNAME: admin
       DJANGO_SUPERUSER_EMAIL: admin@noemail.com
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-22.04
     steps:
       - uses: actions/checkout@v4
       - name: Set up Python
@@ -59,13 +59,13 @@ jobs:
           pip install tox
 
       - name: Build images
-        run: docker-compose build
+        run: docker compose build
       - name: Run migrations
-        run: docker-compose run --rm django ./manage.py migrate
+        run: docker compose run --rm django ./manage.py migrate
       - name: Create super user
-        run: docker-compose run -e DJANGO_SUPERUSER_PASSWORD=$DJANGO_SUPERUSER_PASSWORD --rm django ./manage.py createsuperuser --noinput --email=$DJANGO_SUPERUSER_EMAIL
+        run: docker compose run -e DJANGO_SUPERUSER_PASSWORD=$DJANGO_SUPERUSER_PASSWORD --rm django ./manage.py createsuperuser --noinput --email=$DJANGO_SUPERUSER_EMAIL
       - name: Start server
-        run: docker-compose up -d
+        run: docker compose up -d django
 
       - uses: ifaxity/wait-on-action@v1
         with:
@@ -76,5 +76,5 @@ jobs:
         working-directory: ./swcc
 
       - name: Stop server
-        run: docker-compose down --volumes
+        run: docker compose down --volumes
         if: ${{ always() }}

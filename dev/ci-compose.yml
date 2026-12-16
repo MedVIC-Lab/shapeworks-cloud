@@ -1,0 +1,9 @@
+# Disposable CI services only; never use production credentials here.
+services:
+  postgres:
+    image: postgres:16
+  minio:
+    image: shapeworks-test-minio:local
+    build:
+      context: .
+      dockerfile: dev/minio.Dockerfile

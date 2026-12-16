@@ -1,0 +1,5 @@
+---
+- name: girder.celery
+  src: https://github.com/girder/ansible-role-girder-celery.git
+  scm: git
+  version: a4d5235fff5f0ff4add47afe2f41d703c6e2ffff

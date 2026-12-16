@@ -6,6 +6,9 @@ on:
       - master
 jobs:
   ansible:
+    # Temporarily suspended with Luke's approval: the legacy installer replaces
+    # the live engine. Restore after the replacement deployment is validated.
+    if: ${{ false }}
     runs-on: ubuntu-latest
     env:
       AWS_DEFAULT_REGION: us-east-1
@@ -33,7 +36,7 @@ jobs:
       - name: Install dependency for playbook
         run: ansible-galaxy collection install --force ansible.posix
       - name: Install Ansible role
-        run: ansible-galaxy install --force --roles-path=./ansible/roles girder.celery
+        run: ansible-galaxy install --force --roles-path=./ansible/roles --role-file=./ansible/requirements.yml
       - name: Write SSH key file # The content of the SSH private key was generated in the AWS Console and saved to GH Secrets
         run: |
           mkdir -p $HOME/.ssh

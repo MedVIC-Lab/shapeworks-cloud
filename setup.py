@@ -43,7 +43,8 @@ setup(
     include_package_data=True,
     install_requires=[
         'celery',
-        'django<4.2',
+        'django<4.2; python_version < "3.12"',
+        'django>=5.2,<5.3; python_version >= "3.12"',
         'django-admin-display',
         'django-allauth',
         'django-configurations[database,email]',
@@ -55,7 +56,6 @@ setup(
         'drf-yasg',
         'pandas',
         'pyrabbit',
-        'ngpuinfo',
         'swcc',
         # Production-only
         'django-composed-configuration[prod]',

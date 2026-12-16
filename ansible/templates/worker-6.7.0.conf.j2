@@ -1,0 +1,16 @@
+# Remove this deployment-owned drop-in to restore the original service settings.
+[Unit]
+{% if worker_kind == 'gpu' %}
+RequiresMountsFor=/mnt/shapeworks-rehearsal
+{% endif %}
+
+[Service]
+EnvironmentFile=/etc/shapeworks-worker-6.7.0.env
+{% if worker_kind == 'gpu' %}
+Environment=SW_RUNTIME_PREFIX=/mnt/shapeworks-rehearsal/miniconda/envs/rehearsal-6.7.0
+Environment=SW_ENGINE_ROOT=/mnt/shapeworks-rehearsal/engine
+Environment=SW_PROJECT_ROOT=/mnt/shapeworks-rehearsal/source
+Environment=MPLCONFIGDIR=/var/cache/shapeworks-worker
+ExecStart=
+ExecStart=/bin/bash /usr/local/libexec/shapeworks-worker-runtime-exec.sh --app shapeworks_cloud.celery worker --queues gpu --pool threads --concurrency 1 --hostname gpu@%%h --loglevel INFO --without-heartbeat
+{% endif %}
